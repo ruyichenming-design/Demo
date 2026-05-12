@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>交易审核弹窗 · 样式演示</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary:        #2563eb;
+      --pass:           #16a34a;
+      --pass-bg:        #f0fdf4;
+      --pass-border:    #bbf7d0;
+      --fail:           #dc2626;
+      --fail-bg:        #fef2f2;
+      --fail-border:    #fecaca;
+      --risk:           #d97706;
+      --risk-bg:        #fffbeb;
+      --risk-border:    #fde68a;
+      --bg-page:        #f0f4fb;
+      --border:         #dde5f4;
+      --text-primary:   #1a2340;
+      --text-muted:     #7a8aab;
+      --text-secondary: #4a5878;
+      --overlay:        rgba(15, 23, 48, 0.45);
+    }
+
+    body {
+      font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ─── 演示区 ─── */
+    .demo-wrap { text-align: center; }
+    .demo-label { font-size: .8rem; color: var(--text-muted); margin-bottom: 16px; letter-spacing: .06em; }
+    .trigger-btn {
+      padding: 12px 32px;
+      background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
+      color: #fff; border: none; border-radius: 10px;
+      font-size: .95rem; font-weight: 600; letter-spacing: .04em;
+      cursor: pointer; box-shadow: 0 4px 16px rgba(37,99,235,.35);
+      transition: transform .15s, box-shadow .2s;
+    }
+    .trigger-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(37,99,235,.45); }
+
+    /* ─── 遮罩 ─── */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 100;
+      background: var(--overlay);
+      backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+      opacity: 0; pointer-events: none;
+      transition: opacity .22s ease;
+    }
+    .modal-overlay.active { opacity: 1; pointer-events: all; }
+
+    /* ─── 弹窗 ─── */
+    .modal {
+      background: #fff; border-radius: 20px;
+      width: 100%; max-width: 600px;
+      box-shadow: 0 24px 64px rgba(15,23,48,.18), 0 4px 16px rgba(0,0,0,.08);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      max-height: 92vh;
+      overflow-y: auto;
+      transform: translateY(20px) scale(.97);
+      transition: transform .25s cubic-bezier(.34,1.56,.64,1), opacity .22s ease;
+      opacity: 0;
+    }
+    .modal-overlay.active .modal { transform: translateY(0) scale(1); opacity: 1; }
+
+    /* ─── 头部 ─── */
+    .modal-header {
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      position: sticky; top: 0; background: #fff; z-index: 2;
+    }
+    .modal-header-left { display: flex; align-items: center; gap: 10px; }
+    .modal-icon {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+      border: 1px solid #bfdbfe; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .modal-icon svg { width: 18px; height: 18px; color: var(--primary); }
+    .modal-title { font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+    .modal-subtitle { font-size: .75rem; color: var(--text-muted); margin-top: 1px; }
+    .modal-close {
+      width: 30px; height: 30px; border: none; background: none;
+      border-radius: 7px; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--text-muted); transition: background .15s, color .15s; flex-shrink: 0;
+    }
+    .modal-close:hover { background: #f1f5f9; color: var(--text-primary); }
+    .modal-close svg { width: 15px; height: 15px; }
+
+    /* ─── 顶部三按钮 ─── */
+    .top-actions {
+      padding: 16px 24px 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 0;
+    }
+
+    .btn-top {
+      padding: 10px 8px;
+      border: 1.5px solid;
+      border-radius: 10px;
+      font-size: .88rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform .15s, box-shadow .2s, background .15s, color .15s;
+    }
+    .btn-top svg { width: 18px; height: 18px; }
+
+    .btn-pass  { background: var(--pass-bg);  border-color: var(--pass-border);  color: var(--pass); }
+    .btn-pass:hover { background: var(--pass); color: #fff; border-color: var(--pass); box-shadow: 0 5px 14px rgba(22,163,74,.3); transform: translateY(-1px); }
+    .btn-pass.selected { background: var(--pass); color: #fff; border-color: var(--pass); }
+
+    .btn-fail  { background: var(--fail-bg);  border-color: var(--fail-border);  color: var(--fail); }
+    .btn-fail:hover { background: var(--fail); color: #fff; border-color: var(--fail); box-shadow: 0 5px 14px rgba(220,38,38,.3); transform: translateY(-1px); }
+    .btn-fail.selected { background: var(--fail); color: #fff; border-color: var(--fail); }
+
+    .btn-risk  { background: var(--risk-bg);  border-color: var(--risk-border);  color: var(--risk); }
+    .btn-risk:hover { background: var(--risk); color: #fff; border-color: var(--risk); box-shadow: 0 5px 14px rgba(217,119,6,.3); transform: translateY(-1px); }
+    .btn-risk.selected { background: var(--risk); color: #fff; border-color: var(--risk); }
+
+    /* ─── 主体 ─── */
+    .modal-body { padding: 16px 24px 20px; }
+
+    /* 信息卡 */
+    .info-card {
+      background: #f8faff; border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 18px; margin-bottom: 14px;
+    }
+    .info-card-title {
+      font-size: .7rem; font-weight: 700; color: var(--text-muted);
+      letter-spacing: .08em; text-transform: uppercase; margin-bottom: 12px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .info-card-title::before {
+      content: ''; display: inline-block;
+      width: 3px; height: 11px; background: var(--primary); border-radius: 2px;
+    }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px 14px; }
+    .info-item .key { font-size: .7rem; color: var(--text-muted); margin-bottom: 2px; }
+    .info-item .val { font-size: .88rem; font-weight: 600; color: var(--text-primary); }
+    .info-item .val.price { color: #dc2626; }
+    .info-item .val.risk-factor { color: #d97706; }
+
+    .parties-row {
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+      gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #dde5f4;
+    }
+    .party-card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; text-align: center; }
+    .party-card .party-role { font-size: .65rem; color: var(--text-muted); letter-spacing: .05em; margin-bottom: 3px; }
+    .party-card .party-id { font-size: .8rem; font-weight: 700; color: var(--text-primary); font-family: 'Consolas', monospace; }
+    .party-card.seller { border-color: #ede9fe; background: #faf8ff; }
+    .party-card.seller .party-role { color: #7c3aed; }
+    .party-card.buyer { border-color: #bae6fd; background: #f0f9ff; }
+    .party-card.buyer .party-role { color: #0369a1; }
+    .parties-arrow { color: var(--text-muted); display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    .parties-arrow svg { width: 18px; height: 18px; }
+    .parties-arrow span { font-size: .6rem; }
+
+    /* ─── 处置面板 ─── */
+    .action-panel {
+      border-radius: 10px;
+      border: 1.5px solid;
+      overflow: hidden;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .action-panel.active { display: block; }
+    .action-panel.fail  { background: var(--fail-bg);  border-color: var(--fail-border); }
+    .action-panel.risk  { background: var(--risk-bg);  border-color: var(--risk-border); }
+
+    .panel-header {
+      padding: 10px 14px 8px;
+      display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid;
+    }
+    .action-panel.fail  .panel-header { border-color: rgba(220,38,38,.12); }
+    .action-panel.risk  .panel-header { border-color: rgba(217,119,6,.12); }
+    .panel-icon { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .panel-icon svg { width: 15px; height: 15px; }
+    .action-panel.fail  .panel-icon { background: #fee2e2; color: var(--fail); }
+    .action-panel.risk  .panel-icon { background: #fef3c7; color: var(--risk); }
+    .panel-title { font-size: .82rem; font-weight: 700; }
+    .action-panel.fail  .panel-title { color: var(--fail); }
+    .action-panel.risk  .panel-title { color: var(--risk); }
+
+    .panel-body { padding: 12px 14px 14px; }
+
+    /* ─── 处罚简化：单选选项 ─── */
+    .penalty-options {
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .penalty-opt {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1.5px solid transparent;
+      background: #fff;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .penalty-opt:hover { border-color: #fca5a5; }
+    .penalty-opt.selected { border-color: var(--fail); background: #fff5f5; }
+
+    .penalty-opt-dot {
+      width: 15px; height: 15px; border-radius: 50%;
+      border: 2px solid #d1d5db; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color .15s;
+    }
+    .penalty-opt.selected .penalty-opt-dot { border-color: var(--fail); }
+    .penalty-opt-dot::after {
+      content: ''; width: 6px; height: 6px;
+      border-radius: 50%; background: transparent; transition: background .15s;
+    }
+    .penalty-opt.selected .penalty-opt-dot::after { background: var(--fail); }
+
+    .penalty-opt-label {
+      font-size: .8rem; font-weight: 600; color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .penalty-opt-input {
+      flex: 1; display: flex; align-items: center; gap: 4px;
+    }
+    .penalty-opt-input input {
+      width: 60px; padding: 5px 8px;
+      border: 1.5px solid #fca5a5; border-radius: 6px;
+      font-size: .8rem; font-family: inherit; outline: none;
+      background: #fff; color: var(--text-primary);
+      text-align: center;
+      transition: border-color .15s;
+    }
+    .penalty-opt-input input:focus { border-color: var(--fail); box-shadow: 0 0 0 2px rgba(220,38,38,.1); }
+    .penalty-unit { font-size: .75rem; color: var(--text-muted); }
+
+    .penalty-opt.no-input { padding: 7px 10px; }
+    .penalty-opt.no-input .penalty-opt-label { color: var(--text-muted); }
+
+    /* ─── 风险通过选项：单选卡片 ─── */
+    .risk-options { display: flex; flex-direction: column; gap: 6px; }
+
+    .risk-opt {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      background: #fff;
+      transition: border-color .15s, background .15s;
+    }
+    .risk-opt:hover { border-color: #fcd34d; }
+    .risk-opt.selected { border-color: var(--risk); background: #fffbeb; }
+
+    .risk-opt-dot {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid #d1d5db; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color .15s;
+    }
+    .risk-opt.selected .risk-opt-dot { border-color: var(--risk); }
+    .risk-opt-dot::after {
+      content: ''; width: 7px; height: 7px;
+      border-radius: 50%; background: transparent; transition: background .15s;
+    }
+    .risk-opt.selected .risk-opt-dot::after { background: var(--risk); }
+
+    .risk-opt-text { flex: 1; }
+    .risk-opt-title { font-size: .82rem; font-weight: 600; color: var(--text-primary); }
+    .risk-opt-desc { font-size: .7rem; color: var(--text-muted); margin-top: 1px; }
+
+    .risk-tag {
+      font-size: .62rem; font-weight: 700; padding: 2px 7px;
+      border-radius: 4px; background: rgba(217,119,6,.08);
+      color: var(--risk); border: 1px solid rgba(217,119,6,.2);
+    }
+
+    /* ─── 审核备注 ─── */
+    .remark-label {
+      font-size: .75rem; font-weight: 600; color: var(--text-secondary);
+      margin-bottom: 6px; display: flex; align-items: center; gap: 5px;
+    }
+    .remark-label .optional {
+      font-size: .65rem; color: var(--text-muted); font-weight: 400;
+      background: #f1f5f9; padding: 1px 6px; border-radius: 4px;
+    }
+    textarea {
+      width: 100%; background: #f8faff; border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 12px; font-size: .82rem;
+      color: var(--text-primary); font-family: inherit;
+      resize: none; outline: none;
+      transition: border-color .2s, box-shadow .2s; line-height: 1.55;
+    }
+    textarea::placeholder { color: #b0bdd4; }
+    textarea:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 2px rgba(37,99,235,.1); }
+
+    /* ─── 底部提交区 ─── */
+    .modal-footer { padding: 0 24px 20px; }
+
+    .footer-hint {
+      font-size: .68rem; color: var(--text-muted); margin-bottom: 10px;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .footer-hint svg { width: 12px; height: 12px; flex-shrink: 0; color: #d97706; }
+
+    /* 提交按钮（处置确定后出现） */
+    .btn-submit {
+      width: 100%; padding: 12px;
+      border: none; border-radius: 10px;
+      font-size: .88rem; font-weight: 700; letter-spacing: .04em;
+      color: #fff; cursor: pointer;
+      transition: filter .15s, box-shadow .15s;
+      display: none;
+    }
+    .btn-submit.show { display: block; }
+    .btn-submit.pass  { background: linear-gradient(135deg, #16a34a, #22c55e); box-shadow: 0 4px 14px rgba(22,163,74,.3); }
+    .btn-submit.fail  { background: linear-gradient(135deg, #dc2626, #f87171); box-shadow: 0 4px 14px rgba(220,38,38,.3); }
+    .btn-submit.risk  { background: linear-gradient(135deg, #d97706, #fbbf24); box-shadow: 0 4px 14px rgba(217,119,6,.3); }
+    .btn-submit:hover { filter: brightness(1.08); }
+
+    /* 处置摘要提示条 */
+    .penalty-tip {
+      margin-bottom: 10px; padding: 8px 12px;
+      border-radius: 8px; font-size: .75rem; font-weight: 600;
+      display: none; align-items: flex-start; gap: 6px; line-height: 1.5;
+    }
+    .penalty-tip.show { display: flex; }
+    .penalty-tip.fail { background: rgba(220,38,38,.06); border: 1px solid rgba(220,38,38,.18); color: var(--fail); }
+    .penalty-tip.risk { background: rgba(217,119,6,.06); border: 1px solid rgba(217,119,6,.18); color: var(--risk); }
+    .penalty-tip svg { width: 13px; height: 13px; flex-shrink: 0; margin-top: 1px; }
+
+    /* ─── 二次确认 ─── */
+    .confirm-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      background: rgba(15,23,48,.55);
+      backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+      opacity: 0; pointer-events: none;
+      transition: opacity .18s ease;
+    }
+    .confirm-overlay.active { opacity: 1; pointer-events: all; }
+
+    .confirm-box {
+      background: #fff; border-radius: 16px;
+      width: 100%; max-width: 442px;
+      padding: 26px 26px 22px;
+      box-shadow: 0 20px 50px rgba(15,23,48,.2);
+      border: 1px solid var(--border);
+      transform: scale(.94);
+      transition: transform .2s cubic-bezier(.34,1.56,.64,1), opacity .18s ease;
+      opacity: 0;
+    }
+    .confirm-overlay.active .confirm-box { transform: scale(1); opacity: 1; }
+
+    .confirm-icon-wrap { display: flex; justify-content: center; margin-bottom: 14px; }
+    .confirm-icon { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+    .confirm-icon svg { width: 24px; height: 24px; }
+    .confirm-icon.pass  { background: #dcfce7; color: #16a34a; }
+    .confirm-icon.fail  { background: #fee2e2; color: #dc2626; }
+    .confirm-icon.risk  { background: #fef3c7; color: #d97706; }
+
+    .confirm-title { text-align: center; font-size: .95rem; font-weight: 700; color: var(--text-primary); margin-bottom: 5px; }
+    .confirm-desc { text-align: center; font-size: .8rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 16px; }
+    .confirm-desc strong { color: var(--text-secondary); }
+
+    .confirm-penalty {
+      background: #f8faff; border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 14px; margin-bottom: 14px;
+      font-size: .78rem; color: var(--text-secondary); line-height: 1.6;
+      display: none;
+    }
+    .confirm-penalty.show { display: block; }
+    .penalty-row { display: flex; gap: 6px; margin-bottom: 2px; }
+    .penalty-row:last-child { margin-bottom: 0; }
+    .penalty-row-label { color: var(--text-muted); }
+    .penalty-row-val { font-weight: 700; color: var(--text-primary); }
+
+    .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .confirm-cancel {
+      padding: 10px; background: #f8faff; border: 1px solid var(--border);
+      border-radius: 8px; font-size: .82rem; color: var(--text-muted);
+      cursor: pointer; transition: background .15s; font-weight: 500;
+    }
+    .confirm-cancel:hover { background: #f1f5f9; }
+    .confirm-ok {
+      padding: 10px; border: none; border-radius: 8px;
+      font-size: .82rem; font-weight: 700; color: #fff; cursor: pointer;
+      transition: filter .15s, box-shadow .15s;
+    }
+    .confirm-ok.pass  { background: linear-gradient(135deg, #16a34a, #22c55e); box-shadow: 0 3px 10px rgba(22,163,74,.3); }
+    .confirm-ok.fail  { background: linear-gradient(135deg, #dc2626, #f87171); box-shadow: 0 3px 10px rgba(220,38,38,.3); }
+    .confirm-ok.risk  { background: linear-gradient(135deg, #d97706, #fbbf24); box-shadow: 0 3px 10px rgba(217,119,6,.3); }
+    .confirm-ok:hover { filter: brightness(1.08); }
+
+    /* ─── Toast ─── */
+    .toast {
+      position: fixed; top: 28px; left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 18px; font-size: .82rem; color: var(--text-primary);
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 8px 28px rgba(0,0,0,.1); z-index: 300;
+      opacity: 0; pointer-events: none;
+      transition: opacity .25s, transform .25s; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast svg { width: 16px; height: 16px; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+
+  <!-- 演示按钮 -->
+  <div class="demo-wrap">
+    <div class="demo-label">DEMO · 点击按钮打开审核弹窗</div>
+    <button class="trigger-btn" onclick="openModal()">打开审核弹窗</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       审核弹窗
+  ═══════════════════════════════════════ -->
+  <div class="modal-overlay" id="modalOverlay" onclick="handleOverlayClick(event)">
+    <div class="modal" id="modal">
+
+      <!-- 头部 -->
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <div class="modal-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M9 11l3 3L22 4"/>
+              <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+            </svg>
+          </div>
+          <div>
+            <div class="modal-title">交易审核判定</div>
+            <div class="modal-subtitle">订单号&nbsp;·&nbsp;TXN-20260512-004821</div>
+          </div>
+        </div>
+        <button class="modal-close" onclick="closeModal()" title="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 顶部三按钮 -->
+      <div class="top-actions">
+        <button class="btn-top btn-pass" id="btnPass" onclick="selectAction('pass')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 6L9 17l-5-5"/>
+          </svg>
+          <span>通 过</span>
+        </button>
+        <button class="btn-top btn-fail" id="btnFail" onclick="selectAction('fail')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+          <span>不通过</span>
+        </button>
+        <button class="btn-top btn-risk" id="btnRisk" onclick="selectAction('risk')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span>风险通过</span>
+        </button>
+      </div>
+
+      <!-- 主体 -->
+      <div class="modal-body">
+
+        <!-- 交易信息卡 -->
+        <div class="info-card">
+          <div class="info-card-title">交易信息确认</div>
+          <div class="info-grid">
+            <div class="info-item">
+              <div class="key">物品名称</div>
+              <div class="val">暗影刃·传说级长剑</div>
+            </div>
+            <div class="info-item">
+              <div class="key">成交价格</div>
+              <div class="val price">2,880</div>
+            </div>
+            <div class="info-item">
+              <div class="key">推荐成交价格</div>
+              <div class="val">2,850</div>
+            </div>
+            <div class="info-item">
+              <div class="key">物品评分</div>
+              <div class="val">2324</div>
+            </div>
+            <div class="info-item">
+              <div class="key">风险因子</div>
+              <div class="val risk-factor">34</div>
+            </div>
+            <div class="info-item">
+              <div class="key">成交时间</div>
+              <div class="val">2026-05-12 11:38:04</div>
+            </div>
+          </div>
+          <div class="parties-row">
+            <div class="party-card seller">
+              <div class="party-role">卖 家 ID</div>
+              <div class="party-id">U_839204</div>
+            </div>
+            <div class="parties-arrow">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <line x1="5" y1="12" x2="19" y2="12"/>
+                <polyline points="12 5 19 12 12 19"/>
+              </svg>
+              <span>交易</span>
+            </div>
+            <div class="party-card buyer">
+              <div class="party-role">买 家 ID</div>
+              <div class="party-id">U_512673</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══════════════
+             不通过处置面板
+        ══════════════ -->
+        <div class="action-panel fail" id="panelFail">
+          <div class="panel-header">
+            <div class="panel-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </div>
+            <div class="panel-title">不通过 — 请选择处罚类型</div>
+          </div>
+          <div class="panel-body">
+            <div class="penalty-options">
+              <!-- 冻结交易 -->
+              <div class="penalty-opt" id="optFreeze" onclick="selectFailOpt('freeze')">
+                <div class="penalty-opt-dot"></div>
+                <span class="penalty-opt-label">冻结交易</span>
+                <div class="penalty-opt-input">
+                  <input type="number" id="freezeDays" min="1" max="999" placeholder="—" oninput="onFailInput()" />
+                  <span class="penalty-unit">天</span>
+                </div>
+              </div>
+              <!-- 封号 -->
+              <div class="penalty-opt" id="optBan" onclick="selectFailOpt('ban')">
+                <div class="penalty-opt-dot"></div>
+                <span class="penalty-opt-label">封号</span>
+                <div class="penalty-opt-input">
+                  <input type="number" id="banDays" min="1" max="999" placeholder="—" oninput="onFailInput()" />
+                  <span class="penalty-unit">天</span>
+                </div>
+              </div>
+              <!-- 无额外处罚 -->
+              <div class="penalty-opt no-input selected" id="optNone" onclick="selectFailOpt('none')">
+                <div class="penalty-opt-dot"></div>
+                <span class="penalty-opt-label">无额外处罚</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ══════════════
+             风险通过处置面板
+        ══════════════ -->
+        <div class="action-panel risk" id="panelRisk">
+          <div class="panel-header">
+            <div class="panel-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <div class="panel-title">风险通过 — 请选择处置方式</div>
+          </div>
+          <div class="panel-body">
+            <div class="risk-options">
+              <div class="risk-opt" id="riskDelay" onclick="selectRiskMode('delay')">
+                <div class="risk-opt-dot"></div>
+                <div class="risk-opt-text">
+                  <div class="risk-opt-title">延迟发放收益</div>
+                  <div class="risk-opt-desc">第 5 天领 50%，第 10 天领剩余 50%</div>
+                </div>
+                <span class="risk-tag">推荐</span>
+              </div>
+              <div class="risk-opt" id="riskGuarantee" onclick="selectRiskMode('guarantee')">
+                <div class="risk-opt-dot"></div>
+                <div class="risk-opt-text">
+                  <div class="risk-opt-title">最多领取 3 倍推荐收益</div>
+                  <div class="risk-opt-desc">最多只发放 3 倍推荐收益</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 审核备注 -->
+        <div class="remark-label">
+          审核备注
+          <span class="optional">选填</span>
+        </div>
+        <textarea id="auditRemark" rows="2" placeholder="可填写审核意见、风险说明或其他备注信息…"></textarea>
+
+      </div><!-- /modal-body -->
+
+      <!-- 底部提交 -->
+      <div class="modal-footer">
+        <div class="footer-hint">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          请仔细核对信息后再作出判定，操作后将无法撤回
+        </div>
+
+        <!-- 处置摘要（不通过/风险通过） -->
+        <div class="penalty-tip" id="penaltyTip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <span id="penaltyTipText"></span>
+        </div>
+
+        <!-- 提交按钮 -->
+        <button class="btn-submit" id="btnSubmit" onclick="triggerConfirm()">
+          确认提交
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       二次确认弹窗
+  ═══════════════════════════════════════ -->
+  <div class="confirm-overlay" id="confirmOverlay">
+    <div class="confirm-box">
+      <div class="confirm-icon-wrap">
+        <div class="confirm-icon" id="confirmIcon">
+          <svg id="confirmIconSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"></svg>
+        </div>
+      </div>
+      <div class="confirm-title" id="confirmTitle"></div>
+      <div class="confirm-desc" id="confirmDesc"></div>
+
+      <div class="confirm-penalty" id="confirmPenalty">
+        <div class="penalty-row" id="penaltyRow1"></div>
+        <div class="penalty-row" id="penaltyRow2"></div>
+      </div>
+
+      <div class="confirm-actions">
+        <button class="confirm-cancel" onclick="closeConfirm()">再想想</button>
+        <button class="confirm-ok" id="confirmOkBtn" onclick="submitAudit()">确认提交</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast">
+    <svg id="toastIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"></svg>
+    <span id="toastMsg"></span>
+  </div>
+
+  <script>
+    let currentAction = null;
+    let failState = { penalty: 'none', freeze: 0, ban: 0 };
+    let riskState = { mode: null };
+
+    /* ── 主弹窗 ── */
+    function openModal() {
+      resetState();
+      document.getElementById('modalOverlay').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('modalOverlay').classList.remove('active');
+      resetState();
+    }
+
+    function resetState() {
+      currentAction = null;
+      failState = { penalty: 'none', freeze: 0, ban: 0 };
+      riskState = { mode: null };
+
+      ['btnPass','btnFail','btnRisk'].forEach(id => document.getElementById(id).classList.remove('selected'));
+      document.getElementById('panelFail').classList.remove('active');
+      document.getElementById('panelRisk').classList.remove('active');
+      document.getElementById('penaltyTip').classList.remove('show');
+      document.getElementById('btnSubmit').classList.remove('show', 'pass', 'fail', 'risk');
+      document.getElementById('freezeDays').value = '';
+      document.getElementById('banDays').value = '';
+      document.getElementById('auditRemark').value = '';
+      document.querySelectorAll('.risk-opt').forEach(el => el.classList.remove('selected'));
+
+      // 重置不通过选项
+      document.querySelectorAll('.penalty-opt').forEach(el => el.classList.remove('selected'));
+      document.getElementById('optNone').classList.add('selected');
+    }
+
+    function handleOverlayClick(e) {
+      if (e.target === document.getElementById('modalOverlay')) closeModal();
+    }
+
+    /* ── 顶部按钮选择 ── */
+    function selectAction(action) {
+      currentAction = action;
+
+      ['btnPass','btnFail','btnRisk'].forEach(id => document.getElementById(id).classList.remove('selected'));
+      document.getElementById('btn' + capitalize(action)).classList.add('selected');
+
+      document.getElementById('panelFail').classList.remove('active');
+      document.getElementById('panelRisk').classList.remove('active');
+      document.getElementById('penaltyTip').classList.remove('show');
+      document.getElementById('btnSubmit').classList.remove('show', 'pass', 'fail', 'risk');
+
+      // 通过：直接出现提交按钮
+      if (action === 'pass') {
+        const btn = document.getElementById('btnSubmit');
+        btn.className = 'btn-submit show pass';
+        btn.textContent = '确认提交';
+      }
+      // 不通过/风险通过：展开面板
+      else if (action === 'fail') {
+        document.getElementById('panelFail').classList.add('active');
+        checkFailReady();
+      } else if (action === 'risk') {
+        document.getElementById('panelRisk').classList.add('active');
+        checkRiskReady();
+      }
+    }
+
+    /* ── 不通过处置：单选逻辑 ── */
+    function selectFailOpt(opt) {
+      failState.penalty = opt;
+
+      // 更新单选样式
+      document.querySelectorAll('.penalty-opt').forEach(el => el.classList.remove('selected'));
+      document.getElementById('opt' + capitalize(opt)).classList.add('selected');
+
+      // 如果选了具体处罚，清空另一个输入框
+      if (opt === 'freeze') {
+        document.getElementById('banDays').value = '';
+        failState.ban = 0;
+      } else if (opt === 'ban') {
+        document.getElementById('freezeDays').value = '';
+        failState.freeze = 0;
+      }
+
+      onFailInput();
+    }
+
+    function onFailInput() {
+      failState.freeze = parseInt(document.getElementById('freezeDays').value) || 0;
+      failState.ban    = parseInt(document.getElementById('banDays').value)    || 0;
+
+      // 根据输入内容自动选中对应选项
+      if (failState.freeze > 0) {
+        failState.penalty = 'freeze';
+        document.querySelectorAll('.penalty-opt').forEach(el => el.classList.remove('selected'));
+        document.getElementById('optFreeze').classList.add('selected');
+      } else if (failState.ban > 0) {
+        failState.penalty = 'ban';
+        document.querySelectorAll('.penalty-opt').forEach(el => el.classList.remove('selected'));
+        document.getElementById('optBan').classList.add('selected');
+      } else if (failState.penalty !== 'none' && failState.penalty !== 'freeze' && failState.penalty !== 'ban') {
+        failState.penalty = 'none';
+        document.querySelectorAll('.penalty-opt').forEach(el => el.classList.remove('selected'));
+        document.getElementById('optNone').classList.add('selected');
+      }
+
+      checkFailReady();
+    }
+
+    function checkFailReady() {
+      // 不通过总是可以提交（有'无额外处罚'兜底）
+      const btn = document.getElementById('btnSubmit');
+      btn.className = 'btn-submit show fail';
+      btn.textContent = '确认提交';
+      updateFailTip();
+    }
+
+    function updateFailTip() {
+      const tip = document.getElementById('penaltyTip');
+      const text = document.getElementById('penaltyTipText');
+
+      if (failState.penalty === 'freeze') {
+        text.textContent = '冻结交易 ' + failState.freeze + ' 天';
+        tip.className = 'penalty-tip show fail';
+      } else if (failState.penalty === 'ban') {
+        text.textContent = '封号 ' + failState.ban + ' 天';
+        tip.className = 'penalty-tip show fail';
+      } else if (failState.penalty === 'none') {
+        text.textContent = '无额外处罚，仅驳回交易';
+        tip.className = 'penalty-tip show fail';
+      } else {
+        tip.classList.remove('show');
+      }
+    }
+
+    /* ── 风险通过处置 ── */
+    function selectRiskMode(mode) {
+      riskState.mode = mode;
+      document.querySelectorAll('.risk-opt').forEach(el => el.classList.remove('selected'));
+      document.getElementById(mode === 'delay' ? 'riskDelay' : 'riskGuarantee').classList.add('selected');
+      checkRiskReady();
+    }
+
+    function checkRiskReady() {
+      const hasChoice = riskState.mode !== null;
+      updateRiskTip();
+
+      const btn = document.getElementById('btnSubmit');
+      if (hasChoice) {
+        btn.className = 'btn-submit show risk';
+        btn.textContent = '确认提交';
+      } else {
+        btn.classList.remove('show');
+      }
+    }
+
+    function updateRiskTip() {
+      const tip = document.getElementById('penaltyTip');
+      const text = document.getElementById('penaltyTipText');
+      if (riskState.mode === 'delay') {
+        text.textContent = '延迟通过：第 5 天领 50%，第 10 天领 50%';
+        tip.className = 'penalty-tip show risk';
+      } else if (riskState.mode === 'guarantee') {
+        text.textContent = '最多领取 3 倍推荐收益';
+        tip.className = 'penalty-tip show risk';
+      } else {
+        tip.classList.remove('show');
+      }
+    }
+
+    /* ── 提交 ── */
+    function triggerConfirm() {
+      if (!currentAction) return;
+      const cfg = buildConfig();
+      renderConfirm(cfg);
+      document.getElementById('confirmOverlay').classList.add('active');
+    }
+
+    function buildConfig() {
+      const configs = {
+        pass: {
+          iconClass: 'pass',
+          iconPath: '<path d="M20 6L9 17l-5-5"/>',
+          title: '确认「通过」此交易？',
+          desc: '',
+          okClass: 'pass',
+          okText: '确认通过',
+          toastIcon: '<path d="M20 6L9 17l-5-5"/>',
+          toastColor: '#16a34a',
+          toastMsg: '审核通过 · 交易已放行',
+          penaltyRows: [],
+        },
+        fail: {
+          iconClass: 'fail',
+          iconPath: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+          title: '确认「不通过」此交易？',
+          desc: '卖家将无法收到收益，并受到以下惩罚。',
+          okClass: 'fail',
+          okText: '确认提交',
+          toastIcon: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+          toastColor: '#dc2626',
+          toastMsg: '已驳回 · 处罚已执行',
+          penaltyRows: [],
+        },
+        risk: {
+          iconClass: 'risk',
+          iconPath: '<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+          title: '确认「风险通过」此交易？',
+          desc: '交易通过，但卖家会收到警告。',
+          okClass: 'risk',
+          okText: '确认风险通过',
+          toastIcon: '<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+          toastColor: '#d97706',
+          toastMsg: '风险通过 · 处置已生效',
+          penaltyRows: [],
+        },
+      };
+
+      const cfg = { ...configs[currentAction] };
+
+      if (currentAction === 'fail') {
+        if (failState.penalty === 'freeze') cfg.penaltyRows.push({ label: '冻结交易：', val: failState.freeze + ' 天' });
+        if (failState.penalty === 'ban')    cfg.penaltyRows.push({ label: '封号：', val: failState.ban + ' 天' });
+        if (failState.penalty === 'none')   cfg.penaltyRows.push({ label: '处罚类型：', val: '无额外处罚' });
+      } else if (currentAction === 'risk') {
+        if (riskState.mode === 'delay')     cfg.penaltyRows.push({ label: '处置方式：', val: '延迟通过（第5天50% + 第10天50%）' });
+        if (riskState.mode === 'guarantee') cfg.penaltyRows.push({ label: '处置方式：', val: '最多领取 3 倍推荐收益' });
+      }
+      return cfg;
+    }
+
+    function renderConfirm(cfg) {
+      document.getElementById('confirmIcon').className = 'confirm-icon ' + cfg.iconClass;
+      document.getElementById('confirmIconSvg').innerHTML = cfg.iconPath;
+      document.getElementById('confirmTitle').textContent = cfg.title;
+      document.getElementById('confirmDesc').innerHTML = cfg.desc;
+
+      const okBtn = document.getElementById('confirmOkBtn');
+      okBtn.className = 'confirm-ok ' + cfg.okClass;
+      okBtn.textContent = cfg.okText;
+
+      const pDiv = document.getElementById('confirmPenalty');
+      if (cfg.penaltyRows && cfg.penaltyRows.length > 0) {
+        pDiv.classList.add('show');
+        cfg.penaltyRows.forEach((r, i) => {
+          const el = document.getElementById('penaltyRow' + (i + 1));
+          el.innerHTML = `<span class="penalty-row-label">${r.label}</span><span class="penalty-row-val">${r.val}</span>`;
+        });
+        document.getElementById('penaltyRow2').innerHTML = '';
+      } else {
+        pDiv.classList.remove('show');
+      }
+    }
+
+    function closeConfirm() {
+      document.getElementById('confirmOverlay').classList.remove('active');
+    }
+
+    function submitAudit() {
+      const cfg = buildConfig();
+      closeConfirm();
+      closeModal();
+
+      const toast = document.getElementById('toast');
+      const toastIcon = document.getElementById('toastIcon');
+      toastIcon.innerHTML = cfg.toastIcon;
+      toastIcon.style.color = cfg.toastColor;
+      document.getElementById('toastMsg').textContent = cfg.toastMsg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  </script>
+</body>
+</html>
